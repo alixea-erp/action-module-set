@@ -61,7 +61,7 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::809617916466:role/AlixeaModuleSetRelease
-          aws-region: eu-west-1
+          aws-region: eu-north-1
 
       # A run again after a failed upload finds its own tag. Another release of the same day gets .1, .2, ...
       - name: Tag the commit

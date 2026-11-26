@@ -99,7 +99,7 @@ runs:
       uses: aws-actions/configure-aws-credentials@v4
       with:
         role-to-assume: arn:aws:iam::809617916466:role/AlixeaModuleSetRelease
-        aws-region: eu-west-1
+        aws-region: eu-north-1
 
     # Before the upload, and a module that fails stops the release: nothing reaches the bucket, so the admins never
     # see the version. A check that could not finish stops it too. It installs the archive's own files, built ones
@@ -173,7 +173,7 @@ runs:
       uses: aws-actions/configure-aws-credentials@v4
       with:
         role-to-assume: arn:aws:iam::809617916466:role/AlixeaModuleSetRelease
-        aws-region: eu-west-1
+        aws-region: eu-north-1
 
     # The key is the source the core gets, github:<repository>#<tag>, so it needs no mapping
     - name: Upload
