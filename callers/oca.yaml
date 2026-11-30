@@ -43,6 +43,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      id-token: write
     outputs:
       releases: ${{ steps.tag.outputs.releases }}
 
@@ -52,6 +53,18 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      # The registry limits reads without a login, and the release role may get one
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::809617916466:role/AlixeaModuleSetRelease
+          aws-region: eu-north-1
+
+      - name: Log in to the image registry
+        run: |
+          aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws > /dev/null \
+            || echo "::warning::Could not log in to public.ecr.aws. The image is read without a login, which the registry limits"
 
       # By hand: the series asked for. By the schedule: the series whose Odoo image has a newer date than
       # odoo-images.txt has for it, and on Monday morning every series, moved to the newest commits. The date is
@@ -70,8 +83,8 @@ jobs:
             exit 0
           fi
 
-          # A label of our image, and nothing while the image does not exist yet. The registry limits anonymous reads, so
-          # a read it refuses is tried again and fails the step in the end: it is not an image without the label
+          # A label of our image, and nothing while the image does not exist yet. A read the registry refuses is tried
+          # again and fails the step in the end: it is not an image without the label
           image_label() {
             local attempt
             for attempt in 1 2 3; do

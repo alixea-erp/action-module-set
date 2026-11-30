@@ -77,6 +77,21 @@ runs:
         python3 "$GITHUB_ACTION_PATH/module_set.py" stage "$tree" module-set --tag "$TAG" --commit "$commit" "${install[@]}"
         echo "MODULE_SET_IMAGE=public.ecr.aws/p8t2q7f4/alixea/component-odoo:${TAG%%/*}" >> "$GITHUB_ENV"
 
+    # For the Odoo image and the other set the check installs with. They last an hour, so the upload gets its own
+    - name: Configure AWS credentials (OIDC)
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: arn:aws:iam::809617916466:role/AlixeaModuleSetRelease
+        aws-region: eu-north-1
+
+    # The registry stops anonymous pulls of a runner's shared address at a monthly amount of data ("Data limit exceeded")
+    - name: Log in to the image registry
+      if: inputs.build == 'true' || inputs.check == 'true'
+      shell: bash
+      run: |
+        aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws > /dev/null \
+          || echo "::warning::Could not log in to public.ecr.aws. The Odoo image is pulled without a login, which the registry limits"
+
     # In the Odoo image of the series: bytecode is for the Python that compiled it. A failed build stops the release
     - name: Build
       if: inputs.build == 'true'
@@ -93,13 +108,6 @@ runs:
     - name: Pack
       shell: bash
       run: python3 "$GITHUB_ACTION_PATH/module_set.py" archive module-set module-set.tar.gz
-
-    # For the other set the check installs with. They last an hour, so the upload gets its own
-    - name: Configure AWS credentials (OIDC)
-      uses: aws-actions/configure-aws-credentials@v4
-      with:
-        role-to-assume: arn:aws:iam::809617916466:role/AlixeaModuleSetRelease
-        aws-region: eu-north-1
 
     # Before the upload, and a module that fails stops the release: nothing reaches the bucket, so the admins never
     # see the version. A check that could not finish stops it too. It installs the archive's own files, built ones

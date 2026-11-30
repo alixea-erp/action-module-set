@@ -50,6 +50,18 @@ jobs:
       DATE: ${{ inputs.date }}
 
     steps:
+      # The registry limits reads without a login, and the release role may get one
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::809617916466:role/AlixeaModuleSetRelease
+          aws-region: eu-north-1
+
+      - name: Log in to the image registry
+        run: |
+          aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws > /dev/null \
+            || echo "::warning::Could not log in to public.ecr.aws. The image is read without a login, which the registry limits"
+
       # A scheduled run releases only a date that has no tag yet. One by hand always runs: after a failed upload, its
       # tag exists and only the upload is missing
       - name: What to release
@@ -58,8 +70,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SCHEDULED: ${{ github.event_name == 'schedule' }}
         run: |
-          # A label of our image, and nothing while the image does not exist yet. The registry limits anonymous reads, so
-          # a read it refuses is tried again and fails the step in the end: it is not an image without the label
+          # A label of our image, and nothing while the image does not exist yet. A read the registry refuses is tried
+          # again and fails the step in the end: it is not an image without the label
           image_label() {
             local attempt
             for attempt in 1 2 3; do
