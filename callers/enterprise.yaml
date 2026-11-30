@@ -62,8 +62,8 @@ jobs:
           aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws > /dev/null \
             || echo "::warning::Could not log in to public.ecr.aws. The image is read without a login, which the registry limits"
 
-      # A scheduled run releases only a date that has no tag yet. One by hand always runs: after a failed upload, its
-      # tag exists and only the upload is missing
+      # A scheduled run releases only a date that has no tag yet. One by hand always runs: after a failed upload it
+      # tries its tag again, and a date that is out already is released as its next version
       - name: What to release
         id: plan
         env:
@@ -139,17 +139,22 @@ jobs:
           # GitHub refuses this push when Odoo changed a workflow file in the branch: click "Sync fork" for it then
           git push -q origin "refs/remotes/odoo/${SERIES}:refs/heads/${SERIES}"
 
-      # A run again after a failed upload finds its own tag; a later commit of the same day gets .1, .2, ...
+      # A run again after a failed upload finds its own tag. Another release of the same date gets .1, .2, ...
       - name: Tag the last commit of that day
         if: steps.plan.outputs.skip != 'true'
         id: tag
         run: |
           commit=$(git rev-list -n 1 --before="${DATE:0:4}-${DATE:4:2}-${DATE:6:2} 23:59:59 +0000" "refs/remotes/odoo/$SERIES")
           [ -n "$commit" ] || { echo "::error::No commit of $SERIES before the end of $DATE"; exit 1; }
+          # A version is out when its archive is in the bucket, which never replaces one
+          released() {
+            aws s3api list-objects-v2 --bucket alixea-module-sets --prefix "$GITHUB_REPOSITORY/$1.tar.gz" --query 'Contents[0].Key' --output text 2> /dev/null | grep -q '\.tar\.gz$'
+          }
           tag="$SERIES/$DATE"
           suffix=0
           while existing=$(git ls-remote --tags origin "refs/tags/$tag" | cut -f1) && [ -n "$existing" ]; do
-            [ "$existing" = "$commit" ] && break
+            # Its own tag of a run whose upload failed is tried again. One that is out is final, this is the next
+            [ "$existing" = "$commit" ] && ! released "$tag" && break
             suffix=$((suffix + 1))
             tag="$SERIES/$DATE.$suffix"
           done
